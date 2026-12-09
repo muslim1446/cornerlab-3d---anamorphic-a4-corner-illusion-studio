@@ -15,6 +15,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { MERDEKA_INDICES, MERDEKA_VERTS } from '../engine/merdekaTower';
 import { WALL_COLOR_HEX } from '../engine/opticsAnalysis';
 import {
   getEyePositionCm,
@@ -306,17 +307,37 @@ function addProjectionRays(
   eyeMarker.position.copy(eyePos);
   group.add(eyeMarker);
 
-  const sizeM = spec.halfSize * 2 * cm;
+  const wM = spec.halfWidth * 2 * cm;
+  const hM = spec.halfHeight * 2 * cm;
   const wire = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(sizeM, sizeM, sizeM)),
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(wM, hM, wM)),
     new THREE.LineBasicMaterial({
       color: '#2b5b6c',
       transparent: true,
-      opacity: 0.72,
+      opacity: config.illusionModel === 'merdeka-tower' ? 0.34 : 0.72,
     })
   );
   wire.position.set(spec.centerX * cm, spec.centerY * cm, spec.centerZ * cm);
   group.add(wire);
+
+  if (config.illusionModel === 'merdeka-tower') {
+    const meshGeo = new THREE.BufferGeometry();
+    meshGeo.setAttribute('position', new THREE.BufferAttribute(MERDEKA_VERTS, 3));
+    meshGeo.setIndex(new THREE.BufferAttribute(MERDEKA_INDICES, 1));
+    const towerWire = new THREE.LineSegments(
+      new THREE.EdgesGeometry(meshGeo, 14),
+      new THREE.LineBasicMaterial({
+        color: '#2b5b6c',
+        transparent: true,
+        opacity: 0.78,
+      })
+    );
+    meshGeo.dispose();
+    const scaleM = spec.halfWidth * cm;
+    towerWire.scale.set(scaleM, scaleM, scaleM);
+    towerWire.position.set(spec.centerX * cm, spec.centerY * cm, spec.centerZ * cm);
+    group.add(towerWire);
+  }
 
   const cornerOffsets = [
     [1, 1, 1],
@@ -326,9 +347,9 @@ function addProjectionRays(
   ] as const;
   const rayPoints: THREE.Vector3[] = [];
   for (const [sx, sy, sz] of cornerOffsets) {
-    const cx = (spec.centerX + sx * spec.halfSize) * cm;
-    const cy = (spec.centerY + sy * spec.halfSize) * cm;
-    const cz = (spec.centerZ + sz * spec.halfSize) * cm;
+    const cx = (spec.centerX + sx * spec.halfWidth) * cm;
+    const cy = (spec.centerY + sy * spec.halfHeight) * cm;
+    const cz = (spec.centerZ + sz * spec.halfWidth) * cm;
     const dir = new THREE.Vector3(cx - eyePos.x, cy - eyePos.y, cz - eyePos.z);
     const tLeft = dir.x < -1e-4 ? -eyePos.x / dir.x : Infinity;
     const tRight = dir.z < -1e-4 ? -eyePos.z / dir.z : Infinity;
@@ -953,6 +974,7 @@ export function CornerRoomCanvas({
   }, [
     cameraPreset,
     presetNonce,
+    config.illusionModel,
     config.eyeDistanceCm,
     config.eyeHeightBelowCornerCm,
     config.eyeAzimuthDeg,

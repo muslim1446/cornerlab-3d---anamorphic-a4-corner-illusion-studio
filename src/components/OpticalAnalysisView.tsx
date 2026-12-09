@@ -36,10 +36,10 @@ export function OpticalAnalysisView({
   const eyeSvgY = mapSideY(-config.eyeHeightBelowCornerCm);
 
   const cubeDiag = Math.hypot(spec.centerX, spec.centerZ);
-  const cubeTopY = mapSideY(spec.centerY + spec.halfSize);
-  const cubeBotY = mapSideY(spec.centerY - spec.halfSize);
-  const cubeNearX = mapSideX(cubeDiag + spec.halfSize * Math.SQRT2 * 0.7);
-  const cubeFarX = mapSideX(Math.max(2, cubeDiag - spec.halfSize * Math.SQRT2 * 0.7));
+  const cubeTopY = mapSideY(spec.centerY + spec.halfHeight);
+  const cubeBotY = mapSideY(spec.centerY - spec.halfHeight);
+  const cubeNearX = mapSideX(cubeDiag + spec.halfWidth * Math.SQRT2 * 0.7);
+  const cubeFarX = mapSideX(Math.max(2, cubeDiag - spec.halfWidth * Math.SQRT2 * 0.7));
 
   const corniceDropY = mapSideY(-config.corniceDropCm);
   const corniceDepthX = mapSideX(config.corniceDepthCm * Math.SQRT2);
@@ -58,10 +58,10 @@ export function OpticalAnalysisView({
   const [rightWallEndX, rightWallEndY] = mapPlan(Math.min(240, panels.right.widthMm / 10), 0);
 
   const cPts = [
-    mapPlan(spec.centerX - spec.halfSize, spec.centerZ - spec.halfSize),
-    mapPlan(spec.centerX + spec.halfSize, spec.centerZ - spec.halfSize),
-    mapPlan(spec.centerX + spec.halfSize, spec.centerZ + spec.halfSize),
-    mapPlan(spec.centerX - spec.halfSize, spec.centerZ + spec.halfSize),
+    mapPlan(spec.centerX - spec.halfWidth, spec.centerZ - spec.halfWidth),
+    mapPlan(spec.centerX + spec.halfWidth, spec.centerZ - spec.halfWidth),
+    mapPlan(spec.centerX + spec.halfWidth, spec.centerZ + spec.halfWidth),
+    mapPlan(spec.centerX - spec.halfWidth, spec.centerZ + spec.halfWidth),
   ];
   const cubePolyPts = cPts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
 
@@ -141,7 +141,9 @@ export function OpticalAnalysisView({
                     155,
                     Math.max(
                       config.eyeHeightBelowCornerCm,
-                      config.corniceDropCm + config.cubeSizeCm + 38
+                      config.illusionModel === 'merdeka-tower'
+                        ? 130
+                        : config.corniceDropCm + config.cubeSizeCm + 38
                     )
                   ),
                   eyeAzimuthDeg: 45,
@@ -310,7 +312,9 @@ export function OpticalAnalysisView({
                 fill="#191917"
                 textAnchor="start"
               >
-                Cube ({verdict.effectiveCubeSizeCm}cm)
+                {config.illusionModel === 'merdeka-tower'
+                  ? `Merdeka 118 (${verdict.effectiveCubeSizeCm}cm)`
+                  : `Cube (${verdict.effectiveCubeSizeCm}cm)`}
               </text>
             </svg>
           </div>

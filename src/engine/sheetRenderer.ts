@@ -506,10 +506,19 @@ export async function exportTilingPlanToPdf(
   if (plan.tiles.length === 0) return;
 
   const panels = computePanelBoundsMm(config);
-  const vol = buildVoxelVolume(config.illusionModel, config.mazeDensity, config.mazeSeed);
+  const vol =
+    config.illusionModel === 'merdeka-tower'
+      ? undefined
+      : buildVoxelVolume(config.illusionModel, config.mazeDensity, config.mazeSeed);
 
-  // High-DPI panel buffers (~38 px/cm) for crisp diagonal edges & physical pen hatching
-  const exportPxPerCm = 38;
+  const maxPanelCm = Math.max(
+    panels.left.enabled ? Math.max(panels.left.widthMm, panels.left.heightMm) / 10 : 0,
+    panels.right.enabled ? Math.max(panels.right.widthMm, panels.right.heightMm) / 10 : 0,
+    panels.ceiling.enabled ? Math.max(panels.ceiling.widthMm, panels.ceiling.heightMm) / 10 : 0,
+    1
+  );
+  // High-DPI panel buffers (up to 38 px/cm, bounded cleanly to <=4200px for 2m+ towers)
+  const exportPxPerCm = Math.max(18, Math.min(38, Math.floor(4200 / maxPanelCm)));
   const buffers: Partial<Record<SurfaceId, RenderedPanelBuffer>> = {};
   const surfacesToRender: SurfaceId[] = ['left', 'right'];
   if (panels.ceiling.enabled) surfacesToRender.push('ceiling');

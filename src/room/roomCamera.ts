@@ -566,7 +566,7 @@ export function getCameraPose(
         spec.centerY * cm,
         spec.centerZ * cm
       ),
-      fov: 46,
+      fov: config.illusionModel === 'merdeka-tower' ? 56 : 46,
     };
   }
 

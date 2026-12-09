@@ -9,8 +9,14 @@ import {
 } from './voxelScene';
 import {
   computePanelBoundsMm,
+  getVirtualCubeSpec,
   renderSurfacePanel,
 } from './rayProjector';
+import {
+  intersectMerdekaTower,
+  MERDEKA_ASPECT,
+  shadeMerdekaHit,
+} from './merdekaTower';
 import { analyzeRoomOptics } from './opticsAnalysis';
 import {
   A4_LONG_MM,
@@ -549,3 +555,114 @@ test('physical cut, overlap direction, and "+" registration crosshairs align at 
     assert.ok(verifiedJoins >= 2, 'Expected multiple multi-sheet joins to verify');
   }
 });
+
+test('Merdeka 118 BVH mesh is tallest corner illusion with aligned corner seams and B&W dot-gain safety', () => {
+  const light = getLightVector('left-window');
+
+  // Verify direct BVH hits across stepped podium plinth, main faceted shaft, and asymmetric spire
+  const targets: Array<[number, number, number]> = [
+    [0, -4.2, 0],
+    [0, -1.5, 0],
+    [0, 1.2, 0],
+    [0.53, 3.6, -0.2],
+  ];
+  for (const [tx, ty, tz] of targets) {
+    const dx = tx - 2.4;
+    const dz = tz - 2.4;
+    const len = Math.hypot(dx, dz);
+    const hit = intersectMerdekaTower(2.4, ty, 2.4, dx / len, 0, dz / len);
+    assert.equal(hit.hit, true, `Expected Merdeka 118 BVH hit at y=${ty}`);
+    const lum = shadeMerdekaHit(hit, light, 6, 42);
+    assert.ok(lum >= 0.16 && lum <= 0.9, `Luminance out of bounds at y=${ty}: ${lum}`);
+  }
+
+  // Strictly largest corner illusion in both virtual height and physical printed wall span
+  const cubePanels = computePanelBoundsMm({
+    ...DEFAULT_ROOM_CONFIG,
+    illusionModel: 'maze-cube',
+    cubeSizeCm: 54,
+  });
+  const towerConfig: RoomConfig = {
+    ...DEFAULT_ROOM_CONFIG,
+    illusionModel: 'merdeka-tower',
+    cubeSizeCm: 54,
+    eyeDistanceCm: 225,
+  };
+  const towerSpec = getVirtualCubeSpec(towerConfig);
+  const towerPanels = computePanelBoundsMm(towerConfig);
+  const towerVerdict = analyzeRoomOptics(towerConfig);
+
+  assert.ok(Math.abs(towerSpec.halfHeight / towerSpec.halfWidth - MERDEKA_ASPECT) < 0.01);
+  assert.ok(towerVerdict.effectiveCubeSizeCm >= 130);
+  assert.ok(
+    towerPanels.left.heightMm > cubePanels.left.heightMm * 1.8,
+    `Expected Merdeka wall height (${towerPanels.left.heightMm}mm) >> cube (${cubePanels.left.heightMm}mm)`
+  );
+  assert.ok(
+    towerPanels.left.offsetYMm >= towerConfig.corniceDropCm * 10,
+    'Walls-only Merdeka 118 must clear plaster cornice'
+  );
+
+  // Corner seam continuity check between Left Wall right edge and Right Wall left edge
+  const leftBuf = renderSurfacePanel(towerConfig, 'left', towerPanels, 4);
+  const rightBuf = renderSurfacePanel(towerConfig, 'right', towerPanels, 4);
+  let seamSamples = 0;
+  let seamMatches = 0;
+  const minOffset = Math.max(towerPanels.left.offsetYMm, towerPanels.right.offsetYMm);
+  const maxEnd = Math.min(
+    towerPanels.left.offsetYMm + towerPanels.left.heightMm,
+    towerPanels.right.offsetYMm + towerPanels.right.heightMm
+  );
+  for (let yMm = minOffset + 20; yMm < maxEnd - 20; yMm += 15) {
+    const pyL = Math.round(((yMm - towerPanels.left.offsetYMm) / towerPanels.left.heightMm) * (leftBuf.heightPx - 1));
+    const pyR = Math.round(((yMm - towerPanels.right.offsetYMm) / towerPanels.right.heightMm) * (rightBuf.heightPx - 1));
+    const mL = leftBuf.mask[pyL * leftBuf.widthPx + (leftBuf.widthPx - 1)];
+    const mR = rightBuf.mask[pyR * rightBuf.widthPx + 0];
+    seamSamples++;
+    if (mL === mR) seamMatches++;
+  }
+  assert.ok(seamMatches / Math.max(1, seamSamples) >= 0.92, `Tower vertical corner seam mismatch: ${seamMatches}/${seamSamples}`);
+
+  // All printer modes & lights must preserve 3-plane depth and avoid shadow crush
+  const modes: RoomConfig['printerMode'][] = [
+    'bw-laser-grayscale',
+    'bw-inkjet-plain',
+    'bw-crosshatch',
+    'bw-high-contrast',
+  ];
+  const lights: RoomConfig['lightDirection'][] = [
+    'left-window',
+    'right-window',
+    'overhead',
+  ];
+  for (const printerMode of modes) {
+    for (const lightDirection of lights) {
+      const v = analyzeRoomOptics({ ...towerConfig, printerMode, lightDirection });
+      assert.equal(v.shadowSafeAfterDotGain, true, `Shadow crush on ${printerMode}/${lightDirection}`);
+      assert.ok(v.depthReliabilityPct >= 90, `Low depth reliability (${v.depthReliabilityPct}%) on ${printerMode}/${lightDirection}`);
+      assert.ok(v.planeSeparationGray >= 25, `Low plane separation (${v.planeSeparationGray}) on ${printerMode}/${lightDirection}`);
+    }
+  }
+
+  // All ceiling modes & projection modes tile cleanly into A4 sheets
+  for (const ceilingType of [
+    'walls-only-plaster',
+    'stepped-lbox-detached',
+    'smooth-plaster-detached',
+    'flat-slab-combined',
+  ] as const) {
+    for (const projectionMode of ['anamorphic-sweetspot', 'reverspective-wide'] as const) {
+      const cfg: RoomConfig = { ...towerConfig, ceilingType, projectionMode, cubeSizeCm: 64 };
+      const panels = computePanelBoundsMm(cfg);
+      const bL = renderSurfacePanel(cfg, 'left', panels, 3);
+      const bR = renderSurfacePanel(cfg, 'right', panels, 3);
+      const bufs: Partial<Record<'left' | 'right' | 'ceiling', typeof bL>> = { left: bL, right: bR };
+      if (panels.ceiling.enabled) {
+        bufs.ceiling = renderSurfacePanel(cfg, 'ceiling', panels, 3);
+      }
+      const plan = buildA4TilingPlan(cfg, panels, bufs);
+      assert.ok(plan.totalSheets >= 4 && plan.totalSheets <= 160, `Unexpected Merdeka sheet count: ${plan.totalSheets}`);
+    }
+  }
+});
+

@@ -2,7 +2,8 @@ export type IllusionModel =
   | 'maze-cube'
   | 'penrose-stairs'
   | 'voxel-shaft'
-  | 'op-lattice';
+  | 'op-lattice'
+  | 'merdeka-tower';
 
 export type ProjectionMode = 'anamorphic-sweetspot' | 'reverspective-wide';
 

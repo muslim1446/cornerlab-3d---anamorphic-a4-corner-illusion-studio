@@ -6,6 +6,11 @@ import type {
   WallColor,
 } from './types';
 import {
+  intersectMerdekaTower,
+  MERDEKA_ASPECT,
+  shadeMerdekaHit,
+} from './merdekaTower';
+import {
   buildVoxelVolume,
   getLightVector,
   intersectVoxelVolume,
@@ -18,6 +23,8 @@ export interface VirtualCubeSpec {
   centerY: number;
   centerZ: number;
   halfSize: number;
+  halfWidth: number;
+  halfHeight: number;
   requestedHalfSize: number;
   opticalScaleClamped: boolean;
   eyeX: number;
@@ -51,25 +58,136 @@ function getEffectiveProjectionEyeCm(config: RoomConfig): [number, number, numbe
   const [ex, ey, ez] = getEyePositionCm(config);
   if (
     config.projectionMode === 'reverspective-wide' &&
-    config.ceilingType === 'walls-only-plaster'
+    (config.ceilingType === 'walls-only-plaster' ||
+      config.illusionModel === 'merdeka-tower')
   ) {
-    // Wide-tolerance 2-wall projection relaxes foreshortening while preserving all 3 visible faces below cornice
+    // Wide-tolerance projection relaxes foreshortening while preserving realistic 3D proportions
     const azDeg = Math.max(15, Math.min(75, config.eyeAzimuthDeg ?? 45));
     const rad = (azDeg * Math.PI) / 180;
     const wideDist = Math.max(260, config.eyeDistanceCm * 1.32);
-    return [
-      wideDist * Math.cos(rad),
-      Math.min(ey, -(config.corniceDropCm + config.cubeSizeCm * 1.35)),
-      wideDist * Math.sin(rad),
-    ];
+    const wideY =
+      config.illusionModel === 'merdeka-tower'
+        ? Math.min(ey, -(config.corniceDropCm + 85))
+        : Math.min(ey, -(config.corniceDropCm + config.cubeSizeCm * 1.35));
+    return [wideDist * Math.cos(rad), wideY, wideDist * Math.sin(rad)];
   }
   return [ex, ey, ez];
 }
 
 export function getVirtualCubeSpec(config: RoomConfig): VirtualCubeSpec {
   const [eyeX, eyeY, eyeZ] = getEffectiveProjectionEyeCm(config);
-  const requestedHalfSize = Math.max(10, config.cubeSizeCm * 0.5);
   const minEyeHoriz = Math.max(20, Math.min(eyeX, eyeZ));
+
+  if (config.illusionModel === 'merdeka-tower') {
+    const requestedHeightCm = 115 + Math.max(0, config.cubeSizeCm - 30) * 1.9;
+    const requestedHalfHeight = Math.max(45, requestedHeightCm * 0.5);
+    const requestedHalfWidth = requestedHalfHeight / MERDEKA_ASPECT;
+
+    const floatGap = Math.min(7, Math.max(2.5, minEyeHoriz * 0.065));
+    const maxSafeFront = minEyeHoriz * 0.62;
+    const maxSafeHalfW = Math.max(6, (maxSafeFront - floatGap) * 0.5);
+
+    let halfWidth = Math.min(requestedHalfWidth, maxSafeHalfW);
+    let halfHeight = halfWidth * MERDEKA_ASPECT;
+    let centerX = halfWidth + floatGap;
+    let centerZ = halfWidth + floatGap;
+
+    if (config.ceilingType === 'walls-only-plaster') {
+      const maxAllowedWallY = -(config.corniceDropCm + 4);
+      const minWallFloorY = -232;
+
+      const computeVerticalFit = (hw: number) => {
+        const cx = hw + floatGap;
+        const cz = hw + floatGap;
+        const fx = cx + hw;
+        const fz = cz + hw;
+        const tMax = Math.max(
+          eyeX / Math.max(8, eyeX - fx),
+          eyeZ / Math.max(8, eyeZ - fz)
+        );
+        const yTop =
+          eyeY < maxAllowedWallY
+            ? eyeY + (maxAllowedWallY - eyeY) / tMax
+            : maxAllowedWallY - 2;
+        const minBot =
+          eyeY > minWallFloorY
+            ? eyeY + (minWallFloorY - eyeY) / Math.max(0.5, tMax)
+            : minWallFloorY + 2;
+        return { cx, cz, tMax, yTop, minBot };
+      };
+
+      let fit = computeVerticalFit(halfWidth);
+      const availHalfH = Math.max(24, (fit.yTop - fit.minBot) * 0.5);
+      if (availHalfH < halfHeight) {
+        halfHeight = availHalfH;
+        halfWidth = halfHeight / MERDEKA_ASPECT;
+        fit = computeVerticalFit(halfWidth);
+        const availHalfH2 = Math.max(24, (fit.yTop - fit.minBot) * 0.5);
+        if (availHalfH2 > halfHeight && availHalfH2 <= requestedHalfHeight) {
+          halfHeight = availHalfH2;
+          halfWidth = halfHeight / MERDEKA_ASPECT;
+          fit = computeVerticalFit(halfWidth);
+        }
+        centerX = fit.cx;
+        centerZ = fit.cz;
+      }
+
+      const centerY = fit.yTop - halfHeight;
+      return {
+        centerX,
+        centerY,
+        centerZ,
+        halfSize: halfWidth,
+        halfWidth,
+        halfHeight,
+        requestedHalfSize: requestedHalfHeight,
+        opticalScaleClamped: halfHeight < requestedHalfHeight - 0.5,
+        eyeX,
+        eyeY,
+        eyeZ,
+      };
+    }
+
+    // Ceiling-enabled modes: spire rises cleanly toward ceiling corner while base clears skirting
+    const topOffset =
+      config.ceilingType === 'flat-slab-combined'
+        ? 3
+        : Math.max(3, config.corniceDropCm * 0.3 + 2);
+    const frontX = centerX + halfWidth;
+    const frontZ = centerZ + halfWidth;
+    const tMax = Math.max(
+      eyeX / Math.max(8, eyeX - frontX),
+      eyeZ / Math.max(8, eyeZ - frontZ)
+    );
+    const minWallFloorY = -234;
+    if (eyeY > minWallFloorY && tMax > 0.5) {
+      const minBot = eyeY + (minWallFloorY - eyeY) / tMax;
+      const maxCeilHalfH = Math.max(28, (-topOffset - minBot) * 0.5);
+      if (maxCeilHalfH < halfHeight) {
+        halfHeight = maxCeilHalfH;
+        halfWidth = halfHeight / MERDEKA_ASPECT;
+        centerX = halfWidth + floatGap;
+        centerZ = halfWidth + floatGap;
+      }
+    }
+
+    const centerY = -(halfHeight + topOffset);
+    return {
+      centerX,
+      centerY,
+      centerZ,
+      halfSize: halfWidth,
+      halfWidth,
+      halfHeight,
+      requestedHalfSize: requestedHalfHeight,
+      opticalScaleClamped: halfHeight < requestedHalfHeight - 0.5,
+      eyeX,
+      eyeY,
+      eyeZ,
+    };
+  }
+
+  const requestedHalfSize = Math.max(10, config.cubeSizeCm * 0.5);
 
   // Geometric Invariant 1: Keep frontmost cube vertex safely clear of viewer's eye across ALL distances & azimuths
   const floatGap = Math.min(8, Math.max(3, minEyeHoriz * 0.08));
@@ -122,6 +240,8 @@ export function getVirtualCubeSpec(config: RoomConfig): VirtualCubeSpec {
       centerY,
       centerZ,
       halfSize,
+      halfWidth: halfSize,
+      halfHeight: halfSize,
       requestedHalfSize,
       opticalScaleClamped: halfSize < requestedHalfSize - 0.15,
       eyeX,
@@ -142,6 +262,8 @@ export function getVirtualCubeSpec(config: RoomConfig): VirtualCubeSpec {
     centerY,
     centerZ,
     halfSize,
+    halfWidth: halfSize,
+    halfHeight: halfSize,
     requestedHalfSize,
     opticalScaleClamped: halfSize < requestedHalfSize - 0.15,
     eyeX,
@@ -156,7 +278,8 @@ export function getVirtualCubeSpec(config: RoomConfig): VirtualCubeSpec {
 export function computePanelBoundsMm(config: RoomConfig): Record<SurfaceId, PanelBoundsMm> {
   if (
     config.projectionMode === 'reverspective-wide' &&
-    config.ceilingType !== 'walls-only-plaster'
+    config.ceilingType !== 'walls-only-plaster' &&
+    config.illusionModel !== 'merdeka-tower'
   ) {
     const sMm = Math.min(800, Math.max(240, config.cubeSizeCm * 10));
     const dropMm =
@@ -228,12 +351,13 @@ export function computePanelBoundsMm(config: RoomConfig): Record<SurfaceId, Pane
   let ceilMaxZ = 0;
   let hasCeilingHits = false;
 
-  const sampleGrid = 5;
+  const sampleGridU = config.illusionModel === 'merdeka-tower' ? 8 : 5;
+  const sampleGridV = config.illusionModel === 'merdeka-tower' ? 16 : 5;
   const sampleFace = (mapper: (u: number, v: number) => [number, number, number]) => {
-    for (let i = 0; i <= sampleGrid; i++) {
-      const u = -1 + (2 * i) / sampleGrid;
-      for (let j = 0; j <= sampleGrid; j++) {
-        const v = -1 + (2 * j) / sampleGrid;
+    for (let i = 0; i <= sampleGridU; i++) {
+      const u = -1 + (2 * i) / sampleGridU;
+      for (let j = 0; j <= sampleGridV; j++) {
+        const v = -1 + (2 * j) / sampleGridV;
         const [px, py, pz] = mapper(u, v);
         const dx = px - spec.eyeX;
         const dy = py - spec.eyeY;
@@ -275,13 +399,14 @@ export function computePanelBoundsMm(config: RoomConfig): Record<SurfaceId, Pane
     }
   };
 
-  const h = spec.halfSize;
-  sampleFace((u, v) => [spec.centerX + h, spec.centerY + u * h, spec.centerZ + v * h]);
-  sampleFace((u, v) => [spec.centerX - h, spec.centerY + u * h, spec.centerZ + v * h]);
-  sampleFace((u, v) => [spec.centerX + u * h, spec.centerY + h, spec.centerZ + v * h]);
-  sampleFace((u, v) => [spec.centerX + u * h, spec.centerY - h, spec.centerZ + v * h]);
-  sampleFace((u, v) => [spec.centerX + u * h, spec.centerY + v * h, spec.centerZ + h]);
-  sampleFace((u, v) => [spec.centerX + u * h, spec.centerY + v * h, spec.centerZ - h]);
+  const hw = spec.halfWidth;
+  const hh = spec.halfHeight;
+  sampleFace((u, v) => [spec.centerX + hw, spec.centerY + v * hh, spec.centerZ + u * hw]);
+  sampleFace((u, v) => [spec.centerX - hw, spec.centerY + v * hh, spec.centerZ + u * hw]);
+  sampleFace((u, v) => [spec.centerX + u * hw, spec.centerY + hh, spec.centerZ + v * hw]);
+  sampleFace((u, v) => [spec.centerX + u * hw, spec.centerY - hh, spec.centerZ + v * hw]);
+  sampleFace((u, v) => [spec.centerX + u * hw, spec.centerY + v * hh, spec.centerZ + hw]);
+  sampleFace((u, v) => [spec.centerX + u * hw, spec.centerY + v * hh, spec.centerZ - hw]);
 
   const padMm = 8;
   const maxRoomSpanMm = 2350;
@@ -436,8 +561,10 @@ export function renderSurfacePanel(
     return { surface, widthPx, heightPx, rgba, mask, inkCoverage: 0 };
   }
 
-  const vol =
-    sharedVolume ?? buildVoxelVolume(config.illusionModel, config.mazeDensity, config.mazeSeed);
+  const isMerdeka = config.illusionModel === 'merdeka-tower';
+  const vol = isMerdeka
+    ? null
+    : sharedVolume ?? buildVoxelVolume(config.illusionModel, config.mazeDensity, config.mazeSeed);
   const lightDir = getLightVector(config.lightDirection);
   const spec = getVirtualCubeSpec(config);
 
@@ -450,6 +577,7 @@ export function renderSurfacePanel(
   const offYCm = panel.offsetYMm / 10;
 
   const use3PlaneReverspective =
+    !isMerdeka &&
     config.projectionMode === 'reverspective-wide' &&
     config.ceilingType !== 'walls-only-plaster';
 
@@ -481,15 +609,32 @@ export function renderSurfacePanel(
       const uy = rdy / rLen;
       const uz = rdz / rLen;
 
+      if (isMerdeka) {
+        const ox = (spec.eyeX - spec.centerX) / spec.halfWidth;
+        const oy = (spec.eyeY - spec.centerY) / spec.halfWidth;
+        const oz = (spec.eyeZ - spec.centerZ) / spec.halfWidth;
+        const hit = intersectMerdekaTower(ox, oy, oz, ux, uy, uz);
+        if (hit.hit) {
+          const hitWorldDist = hit.t * spec.halfWidth;
+          if (hitWorldDist <= rLen + 0.5) {
+            return {
+              hitValid: true,
+              lum: shadeMerdekaHit(hit, lightDir, config.mazeDensity, config.mazeSeed),
+            };
+          }
+        }
+        return { hitValid: false, lum: 1.0 };
+      }
+
       const ox = (spec.eyeX - spec.centerX) / spec.halfSize;
       const oy = (spec.eyeY - spec.centerY) / spec.halfSize;
       const oz = (spec.eyeZ - spec.centerZ) / spec.halfSize;
 
-      const hit = intersectVoxelVolume(vol, ox, oy, oz, ux, uy, uz);
+      const hit = intersectVoxelVolume(vol!, ox, oy, oz, ux, uy, uz);
       if (hit.hit) {
         const hitWorldDist = hit.t * spec.halfSize;
         if (hitWorldDist <= rLen + 0.5) {
-          return { hitValid: true, lum: shadeVoxelHit(vol, hit, lightDir) };
+          return { hitValid: true, lum: shadeVoxelHit(vol!, hit, lightDir) };
         }
       }
       return { hitValid: false, lum: 1.0 };
@@ -536,9 +681,9 @@ export function renderSurfacePanel(
     }
 
     const dLen = Math.hypot(dx, dy, dz);
-    const hit = intersectVoxelVolume(vol, ox, oy, oz, dx / dLen, dy / dLen, dz / dLen);
+    const hit = intersectVoxelVolume(vol!, ox, oy, oz, dx / dLen, dy / dLen, dz / dLen);
     if (hit.hit) {
-      return { hitValid: true, lum: shadeVoxelHit(vol, hit, lightDir) };
+      return { hitValid: true, lum: shadeVoxelHit(vol!, hit, lightDir) };
     }
     return { hitValid: false, lum: 1.0 };
   };

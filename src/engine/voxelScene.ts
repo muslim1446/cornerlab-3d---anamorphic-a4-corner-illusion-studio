@@ -102,6 +102,11 @@ export function buildVoxelVolume(
   const idx = (x: number, y: number, z: number) => (z * size + y) * size + x;
   const rng = mulberry32(seed + clampedDensity * 97);
 
+  if (model === 'merdeka-tower') {
+    data.fill(1);
+    return { size, data, shade };
+  }
+
   if (model === 'maze-cube') {
     data.fill(1);
     const depth = Math.max(2, Math.min(3, Math.floor(size / 5)));

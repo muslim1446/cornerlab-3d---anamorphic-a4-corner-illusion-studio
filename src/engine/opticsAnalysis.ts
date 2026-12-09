@@ -1,4 +1,9 @@
 import {
+  intersectMerdekaTower,
+  MERDEKA_ASPECT,
+  shadeMerdekaHit,
+} from './merdekaTower';
+import {
   applyPrinterToneMap,
   computePanelBoundsMm,
   getVirtualCubeSpec,
@@ -43,7 +48,10 @@ export function evaluateBwDepthMetrics(config: RoomConfig): {
   shadowSafeAfterDotGain: boolean;
   printerCalibrationNote: string;
 } {
-  const vol = buildVoxelVolume(config.illusionModel, Math.min(6, config.mazeDensity), config.mazeSeed);
+  const isMerdeka = config.illusionModel === 'merdeka-tower';
+  const vol = isMerdeka
+    ? null
+    : buildVoxelVolume(config.illusionModel, Math.min(6, config.mazeDensity), config.mazeSeed);
   const lightDir = getLightVector(config.lightDirection);
 
   // Sample orthogonal faces (+X, +Z, -Y) and recessed interior hits from sweet-spot direction
@@ -56,16 +64,28 @@ export function evaluateBwDepthMetrics(config: RoomConfig): {
     dz: number;
   }> = [];
 
-  for (let i = -2; i <= 2; i++) {
-    for (let j = -2; j <= 2; j++) {
-      const u = i * 0.34;
-      const v = j * 0.34;
-      // +X face probe
-      probeRays.push({ ox: 2.2, oy: u, oz: v, dx: -1, dy: 0, dz: 0 });
-      // +Z face probe
-      probeRays.push({ ox: u, oy: v, oz: 2.2, dx: 0, dy: 0, dz: -1 });
-      // -Y underside probe
-      probeRays.push({ ox: u, oy: -2.2, oz: v, dx: 0, dy: 1, dz: 0 });
+  if (isMerdeka) {
+    for (let i = -2; i <= 2; i++) {
+      for (let j = -2; j <= 2; j++) {
+        const u = i * 0.22;
+        const vY = -1.2 + j * 1.45; // Spans lower stepped shaft through upper crystalline crown
+        probeRays.push({ ox: 2.6, oy: vY, oz: u, dx: -1, dy: 0, dz: 0 });
+        probeRays.push({ ox: u, oy: vY, oz: 2.6, dx: 0, dy: 0, dz: -1 });
+        probeRays.push({ ox: i * 0.18, oy: -6.5, oz: j * 0.18, dx: 0, dy: 1, dz: 0 });
+      }
+    }
+  } else {
+    for (let i = -2; i <= 2; i++) {
+      for (let j = -2; j <= 2; j++) {
+        const u = i * 0.34;
+        const v = j * 0.34;
+        // +X face probe
+        probeRays.push({ ox: 2.2, oy: u, oz: v, dx: -1, dy: 0, dz: 0 });
+        // +Z face probe
+        probeRays.push({ ox: u, oy: v, oz: 2.2, dx: 0, dy: 0, dz: -1 });
+        // -Y underside probe
+        probeRays.push({ ox: u, oy: -2.2, oz: v, dx: 0, dy: 1, dz: 0 });
+      }
     }
   }
 
@@ -77,9 +97,33 @@ export function evaluateBwDepthMetrics(config: RoomConfig): {
 
   for (let idx = 0; idx < probeRays.length; idx++) {
     const r = probeRays[idx];
-    const hit = intersectVoxelVolume(vol, r.ox, r.oy, r.oz, r.dx, r.dy, r.dz);
-    if (!hit.hit) continue;
-    const lum = shadeVoxelHit(vol, hit, lightDir);
+    let hitOk = false;
+    let nx = 0;
+    let ny = 0;
+    let nz = 0;
+    let lum = 0.5;
+
+    if (isMerdeka) {
+      const mHit = intersectMerdekaTower(r.ox, r.oy, r.oz, r.dx, r.dy, r.dz);
+      if (mHit.hit) {
+        hitOk = true;
+        nx = mHit.nx;
+        ny = mHit.ny;
+        nz = mHit.nz;
+        lum = shadeMerdekaHit(mHit, lightDir, config.mazeDensity, config.mazeSeed);
+      }
+    } else {
+      const vHit = intersectVoxelVolume(vol!, r.ox, r.oy, r.oz, r.dx, r.dy, r.dz);
+      if (vHit.hit) {
+        hitOk = true;
+        nx = vHit.nx;
+        ny = vHit.ny;
+        nz = vHit.nz;
+        lum = shadeVoxelHit(vol!, vHit, lightDir);
+      }
+    }
+    if (!hitOk) continue;
+
     let printedGraySum = 0;
     for (let sx = 0; sx < 3; sx++) {
       for (let sy = 0; sy < 3; sy++) {
@@ -102,9 +146,15 @@ export function evaluateBwDepthMetrics(config: RoomConfig): {
     minPrintedGray = Math.min(minPrintedGray, printedGray);
     maxPrintedGray = Math.max(maxPrintedGray, printedGray);
 
-    if (hit.nx > 0.5) faceAllX.push(printedGray);
-    else if (hit.nz > 0.5) faceAllZ.push(printedGray);
-    else if (hit.ny < -0.5) faceAllY.push(printedGray);
+    if (isMerdeka) {
+      if (ny < -0.45) faceAllY.push(printedGray);
+      else if (nx > nz + 0.12) faceAllX.push(printedGray);
+      else if (nz > nx + 0.12) faceAllZ.push(printedGray);
+    } else {
+      if (nx > 0.5) faceAllX.push(printedGray);
+      else if (nz > 0.5) faceAllZ.push(printedGray);
+      else if (ny < -0.5) faceAllY.push(printedGray);
+    }
   }
 
   // Primary terrace/face luminance = mean of upper 50% samples on each orthogonal plane
@@ -166,18 +216,22 @@ export function analyzeRoomOptics(config: RoomConfig): CeilingFeasibilityVerdict
   const panels = computePanelBoundsMm(config);
   const wallSurfaceHex = WALL_COLOR_HEX[config.wallColor];
 
-  const effectiveCubeSizeCm = Math.round(spec.halfSize * 2);
+  const isMerdeka = config.illusionModel === 'merdeka-tower';
+  const effectiveCubeSizeCm = Math.round((isMerdeka ? spec.halfHeight : spec.halfSize) * 2);
   const opticalScaleClamped = spec.opticalScaleClamped;
-  const undersideVisible = spec.centerY - spec.halfSize > spec.eyeY + 3;
+  const undersideVisible = spec.centerY - spec.halfHeight > spec.eyeY + 3;
   const azDeg = Math.max(15, Math.min(75, config.eyeAzimuthDeg ?? 45));
   const warnings: string[] = [];
 
   if (opticalScaleClamped) {
     warnings.push(
-      `Throw distance (${config.eyeDistanceCm}cm at ${azDeg}°) is tight for a ${config.cubeSizeCm}cm cube; cube depth was optically fitted to ${effectiveCubeSizeCm}cm so it clears your eye and room floor.`
+      isMerdeka
+        ? `Throw distance (${config.eyeDistanceCm}cm at ${azDeg}°) fits Merdeka 118 to ${effectiveCubeSizeCm}cm tall (~${Math.round(Math.max(panels.left.heightMm, panels.right.heightMm) / 10)}cm wall print) so spire and plinth clear cornice and floor.`
+        : `Throw distance (${config.eyeDistanceCm}cm at ${azDeg}°) is tight for a ${config.cubeSizeCm}cm cube; cube depth was optically fitted to ${effectiveCubeSizeCm}cm so it clears your eye and room floor.`
     );
   }
   if (
+    !isMerdeka &&
     !undersideVisible &&
     (config.ceilingType === 'walls-only-plaster' ||
       config.projectionMode === 'anamorphic-sweetspot')
@@ -198,16 +252,17 @@ export function analyzeRoomOptics(config: RoomConfig): CeilingFeasibilityVerdict
   if (config.ceilingType === 'stepped-lbox-detached') {
     let totalHits = 0;
     let occludedHits = 0;
-    const h = spec.halfSize;
+    const hw = spec.halfWidth;
+    const hh = spec.halfHeight;
     const steps = 14;
     for (let i = 0; i <= steps; i++) {
       for (let j = 0; j <= steps; j++) {
         const u = -1 + (2 * i) / steps;
         const v = -1 + (2 * j) / steps;
         const pts: Array<[number, number, number]> = [
-          [spec.centerX + h, spec.centerY + u * h, spec.centerZ + v * h],
-          [spec.centerX + u * h, spec.centerY + v * h, spec.centerZ + h],
-          [spec.centerX + u * h, spec.centerY + h, spec.centerZ + v * h],
+          [spec.centerX + hw, spec.centerY + v * hh, spec.centerZ + u * hw],
+          [spec.centerX + u * hw, spec.centerY + v * hh, spec.centerZ + hw],
+          [spec.centerX + u * hw, spec.centerY + hh, spec.centerZ + v * hw],
         ];
         for (const [px, py, pz] of pts) {
           totalHits++;
@@ -262,8 +317,11 @@ export function analyzeRoomOptics(config: RoomConfig): CeilingFeasibilityVerdict
           )
         );
 
+  const planSpanCm = isMerdeka
+    ? Math.max(38, (spec.requestedHalfSize * 2) / MERDEKA_ASPECT + 12)
+    : config.cubeSizeCm + 10;
   const minRecommendedDistanceCm = Math.round(
-    (config.cubeSizeCm + 10) / Math.max(0.28, Math.sin((Math.min(azDeg, 90 - azDeg) * Math.PI) / 180) * 0.62)
+    planSpanCm / Math.max(0.28, Math.sin((Math.min(azDeg, 90 - azDeg) * Math.PI) / 180) * 0.62)
   );
 
   const baseDark =
@@ -273,7 +331,9 @@ export function analyzeRoomOptics(config: RoomConfig): CeilingFeasibilityVerdict
         ? 0.34
         : config.illusionModel === 'op-lattice'
           ? 0.31
-          : 0.35;
+          : config.illusionModel === 'merdeka-tower'
+            ? 0.33
+            : 0.35;
   const printerFactor =
     config.printerMode === 'bw-inkjet-plain'
       ? 0.78
@@ -302,9 +362,9 @@ export function analyzeRoomOptics(config: RoomConfig): CeilingFeasibilityVerdict
   }
 
   const distToFrontCm = Math.hypot(
-    spec.eyeX - (spec.centerX + spec.halfSize),
+    spec.eyeX - (spec.centerX + spec.halfWidth),
     spec.eyeY - spec.centerY,
-    spec.eyeZ - (spec.centerZ + spec.halfSize)
+    spec.eyeZ - (spec.centerZ + spec.halfWidth)
   );
   const ipdCm = 6.5;
   const wallDepthRad = 2 * Math.atan(ipdCm / (2 * Math.max(40, distToCube)));

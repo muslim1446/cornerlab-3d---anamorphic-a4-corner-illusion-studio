@@ -105,12 +105,17 @@ export default function App() {
 
   const computed = useMemo(() => {
     const panels = computePanelBoundsMm(config);
-    const vol = buildVoxelVolume(
-      config.illusionModel,
-      config.mazeDensity,
-      config.mazeSeed
+    const vol =
+      config.illusionModel === 'merdeka-tower'
+        ? undefined
+        : buildVoxelVolume(config.illusionModel, config.mazeDensity, config.mazeSeed);
+    const maxPanelCm = Math.max(
+      panels.left.enabled ? Math.max(panels.left.widthMm, panels.left.heightMm) / 10 : 0,
+      panels.right.enabled ? Math.max(panels.right.widthMm, panels.right.heightMm) / 10 : 0,
+      panels.ceiling.enabled ? Math.max(panels.ceiling.widthMm, panels.ceiling.heightMm) / 10 : 0,
+      1
     );
-    const previewPxPerCm = 15;
+    const previewPxPerCm = Math.max(7, Math.min(15, 1450 / maxPanelCm));
     const buffers: Partial<Record<SurfaceId, RenderedPanelBuffer>> = {
       left: renderSurfacePanel(config, 'left', panels, previewPxPerCm, vol),
       right: renderSurfacePanel(config, 'right', panels, previewPxPerCm, vol),

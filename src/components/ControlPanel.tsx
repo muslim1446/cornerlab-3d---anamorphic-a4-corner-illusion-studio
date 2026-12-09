@@ -54,6 +54,16 @@ function ModelGlyph({ model }: { model: IllusionModel }) {
       </svg>
     );
   }
+  if (model === 'merdeka-tower') {
+    return (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0">
+        <path d="M12.5 1.8V7.2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        <path d="M9.5 7.5L12.5 5.5L15 8.5L16.5 19.5H7.5L9.5 7.5Z" stroke="currentColor" strokeWidth="1.45" strokeLinejoin="round" />
+        <path d="M9.5 7.5L12 19.5M15 8.5L12 19.5M8.4 13.5H15.8" stroke="currentColor" strokeWidth="1.1" />
+        <path d="M5.5 21.5H18.5V19.5H5.5V21.5Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+      </svg>
+    );
+  }
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="shrink-0">
       <rect x="4" y="5" width="7" height="6" stroke="currentColor" strokeWidth="1.5" />
@@ -63,11 +73,12 @@ function ModelGlyph({ model }: { model: IllusionModel }) {
   );
 }
 
-const ILLUSION_OPTIONS: Array<{ value: IllusionModel; label: string }> = [
+const ILLUSION_OPTIONS: Array<{ value: IllusionModel; label: string; sub?: string }> = [
   { value: 'maze-cube', label: 'Labyrinth' },
   { value: 'penrose-stairs', label: 'Stairwell' },
   { value: 'voxel-shaft', label: 'Menger' },
   { value: 'op-lattice', label: 'Relief' },
+  { value: 'merdeka-tower', label: 'Merdeka 118', sub: 'Tallest · 215cm wall spire' },
 ];
 
 const CEILING_OPTIONS: Array<{ value: CeilingType; label: string; sub: string }> = [
@@ -137,7 +148,15 @@ export function ControlPanel({
               onClick={() =>
                 onChange({
                   eyeDistanceCm: Math.min(320, Math.max(config.eyeDistanceCm, verdict.minRecommendedDistanceCm)),
-                  eyeHeightBelowCornerCm: Math.min(155, Math.max(config.eyeHeightBelowCornerCm, config.corniceDropCm + config.cubeSizeCm + 38)),
+                  eyeHeightBelowCornerCm: Math.min(
+                    155,
+                    Math.max(
+                      config.eyeHeightBelowCornerCm,
+                      config.illusionModel === 'merdeka-tower'
+                        ? 130
+                        : config.corniceDropCm + config.cubeSizeCm + 38
+                    )
+                  ),
                   eyeAzimuthDeg: 45,
                   ...(verdict.status === 'detached-compromised'
                     ? { ceilingType: 'walls-only-plaster' }
@@ -173,21 +192,45 @@ export function ControlPanel({
           <div className="grid grid-cols-2 gap-1.5">
             {ILLUSION_OPTIONS.map((opt) => {
               const active = config.illusionModel === opt.value;
+              const isTallTower = opt.value === 'merdeka-tower';
               return (
                 <button
                   key={opt.value}
                   type="button"
-                  onClick={() => onChange({ illusionModel: opt.value })}
+                  onClick={() => {
+                    if (isTallTower && config.illusionModel !== 'merdeka-tower') {
+                      onChange({
+                        illusionModel: opt.value,
+                        cubeSizeCm: Math.max(config.cubeSizeCm, 54),
+                        eyeDistanceCm: Math.max(config.eyeDistanceCm, 225),
+                      });
+                    } else {
+                      onChange({ illusionModel: opt.value });
+                    }
+                  }}
                   className={`flex items-center gap-2 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${
+                    isTallTower ? 'col-span-2 justify-between' : ''
+                  } ${
                     active
                       ? 'bg-[#191917] text-[#FAF9F6]'
                       : 'bg-[#EFECE6] text-[#191917] hover:bg-[#E5E2DA]'
                   }`}
                 >
-                  <ModelGlyph model={opt.value} />
-                  <span className="text-xs font-medium leading-tight">
-                    {opt.label}
+                  <span className="flex items-center gap-2">
+                    <ModelGlyph model={opt.value} />
+                    <span className="text-xs font-medium leading-tight">
+                      {opt.label}
+                    </span>
                   </span>
+                  {opt.sub && (
+                    <span
+                      className={`text-[11px] font-normal ${
+                        active ? 'text-[#D6D3CB]' : 'text-[#63615C]'
+                      }`}
+                    >
+                      {opt.sub}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -222,10 +265,12 @@ export function ControlPanel({
             <div>
               <div className="flex justify-between text-xs mb-1">
                 <label htmlFor="cube-size" className="text-[#63615C]">
-                  Cube edge
+                  {config.illusionModel === 'merdeka-tower' ? 'Tower height' : 'Cube edge'}
                 </label>
                 <span className="font-mono-tabular font-semibold text-[#191917]">
-                  {config.cubeSizeCm} cm
+                  {config.illusionModel === 'merdeka-tower'
+                    ? `${Math.round(115 + (config.cubeSizeCm - 30) * 1.9)} cm`
+                    : `${config.cubeSizeCm} cm`}
                 </span>
               </div>
               <input
@@ -244,10 +289,12 @@ export function ControlPanel({
             <div>
               <div className="flex justify-between text-xs mb-1">
                 <label htmlFor="maze-density" className="text-[#63615C]">
-                  Detail
+                  {config.illusionModel === 'merdeka-tower' ? 'Diagrid' : 'Detail'}
                 </label>
                 <span className="font-mono-tabular font-semibold text-[#191917]">
-                  {config.mazeDensity}×{config.mazeDensity}
+                  {config.illusionModel === 'merdeka-tower'
+                    ? `${82 + config.mazeDensity * 6}F`
+                    : `${config.mazeDensity}×${config.mazeDensity}`}
                 </span>
               </div>
               <input
