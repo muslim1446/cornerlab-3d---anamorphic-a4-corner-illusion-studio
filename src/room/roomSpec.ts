@@ -111,9 +111,9 @@ export const PLAYER_OBSTACLES: CollisionBox[] = [
 
 /** Spots the avatar occupies for the chair and bed interactions. */
 export const PLAYER_ANCHORS = {
-  chairSeat: { x: 0.98, y: -3.0, z: 2.03, facing: -Math.PI / 2 },
-  bedSit: { x: 1.9, y: -2.75, z: 1.3, facing: -Math.PI / 2 },
-  bedLie: { x: 2.65, y: -1.935, z: 1.75 },
+  chairSeat: { x: 0.98, y: -2.93, z: 2.03, facing: -Math.PI / 2 },
+  bedSit: { x: 1.9, y: -2.71, z: 1.3, facing: -Math.PI / 2 },
+  bedLie: { x: 2.65, y: -1.93, z: 1.75 },
 } as const;
 
 export const CAMERA_PRESET_LABELS = {

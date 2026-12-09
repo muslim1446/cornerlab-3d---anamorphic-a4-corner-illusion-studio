@@ -442,8 +442,8 @@ function VirtualJoystick({ label, icon, onChange }: VirtualJoystickProps) {
         ref={baseRef}
         role="group"
         aria-label={`${label} joystick`}
-        className={`relative flex h-[92px] w-[92px] touch-none items-center justify-center rounded-full border border-white/30 shadow-[inset_0_0_22px_rgba(255,255,255,0.1),0_8px_22px_rgba(16,20,24,0.24)] backdrop-blur-md sm:h-[108px] sm:w-[108px] ${
-          isMove ? 'bg-[#1d2a28]/45' : 'bg-[#1b2431]/45'
+        className={`relative flex h-[92px] w-[92px] touch-none items-center justify-center rounded-full border border-white/30 shadow-[inset_0_0_22px_rgba(255,255,255,0.1),0_8px_22px_rgba(16,20,24,0.24)] sm:h-[108px] sm:w-[108px] ${
+          isMove ? 'bg-[#1d2a28]/75' : 'bg-[#1b2431]/75'
         }`}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -481,7 +481,7 @@ function VirtualJoystick({ label, icon, onChange }: VirtualJoystickProps) {
           )}
         </div>
       </div>
-      <span className="rounded-full bg-[#191917]/55 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-white/85 backdrop-blur-sm">
+      <span className="rounded-full bg-[#191917]/75 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-white/85">
         {label}
       </span>
     </div>
@@ -515,10 +515,10 @@ function ActionButton({
       className="group flex select-none flex-col items-center gap-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-black/40 disabled:pointer-events-none disabled:opacity-35"
     >
       <span
-        className={`flex items-center justify-center rounded-full border shadow-[0_7px_18px_rgba(8,10,12,0.32)] backdrop-blur-md transition-transform active:scale-95 ${
+        className={`flex items-center justify-center rounded-full border shadow-[0_7px_18px_rgba(8,10,12,0.32)] transition-transform active:scale-95 ${
           primary
             ? 'h-[54px] w-[54px] border-white/70 bg-[#f2e8d5] text-[#3d3326] group-hover:bg-[#fbf3e2]'
-            : 'h-11 w-11 border-white/35 bg-[#1a2430]/60 text-white group-hover:bg-[#243242]/70'
+            : 'h-11 w-11 border-white/35 bg-[#1a2430]/80 text-white group-hover:bg-[#243242]/85'
         }`}
       >
         <Icon
@@ -528,10 +528,10 @@ function ActionButton({
         />
       </span>
       <span
-        className={`rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] backdrop-blur-sm ${
+        className={`rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] ${
           primary
-            ? 'bg-[#191917]/60 text-white'
-            : 'bg-[#191917]/55 text-white/85'
+            ? 'bg-[#191917]/78 text-white'
+            : 'bg-[#191917]/75 text-white/85'
         }`}
       >
         {label}
@@ -592,6 +592,7 @@ export function CornerRoomCanvas({
 
     let disposed = false;
     let frameHandle = 0;
+    let frameTimer = 0;
     let loadedAssets: RoomAssets | null = null;
     let loadedRoom: RoomHandle | null = null;
 
@@ -700,8 +701,33 @@ export function CornerRoomCanvas({
 
     const clock = new THREE.Clock();
 
+    function afterDraw(cb: () => void): void {
+      const gl = renderer.getContext() as WebGL2RenderingContext;
+      const sync = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      if (!sync) {
+        frameTimer = window.setTimeout(cb, 80);
+        return;
+      }
+      const poll = () => {
+        if (disposed) {
+          gl.deleteSync(sync);
+          return;
+        }
+        const st = gl.getSyncParameter(sync, gl.SYNC_STATUS);
+        if (st === gl.UNSIGNALED) {
+          frameTimer = window.setTimeout(poll, 5);
+        } else {
+          gl.deleteSync(sync);
+          frameTimer = window.setTimeout(cb, 80);
+        }
+      };
+      frameTimer = window.setTimeout(poll, 5);
+    }
+
     function renderFrame(): void {
       frameHandle = 0;
+      frameTimer = 0;
       if (disposed) return;
       const delta = clock.getDelta();
       const playing = playModeRef.current;
@@ -709,11 +735,14 @@ export function CornerRoomCanvas({
       const inspectMoving = playing ? false : controller.update(delta);
       if (composer) composer.render(delta);
       else renderer.render(scene, camera);
-      if (playerMoving || inspectMoving) scheduleFrame();
+      if (playerMoving || inspectMoving) {
+        if (isSoftwareGl) afterDraw(scheduleFrame);
+        else scheduleFrame();
+      }
     }
 
     function scheduleFrame(): void {
-      if (disposed || frameHandle !== 0) return;
+      if (disposed || frameHandle !== 0 || frameTimer !== 0) return;
       frameHandle = requestAnimationFrame(renderFrame);
     }
 
@@ -819,6 +848,7 @@ export function CornerRoomCanvas({
     return () => {
       disposed = true;
       if (frameHandle !== 0) cancelAnimationFrame(frameHandle);
+      if (frameTimer !== 0) clearTimeout(frameTimer);
       resizeObserver.disconnect();
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       controller.dispose();
@@ -991,7 +1021,7 @@ export function CornerRoomCanvas({
       {status === 'ready' && (
         <>
           <div className="pointer-events-none absolute left-1/2 top-3 z-10 -translate-x-1/2">
-            <div className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#191917]/55 px-3 py-1.5 text-[10px] font-medium tracking-wide text-white/90 shadow-sm backdrop-blur-sm">
+            <div className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#191917]/78 px-3 py-1.5 text-[10px] font-medium tracking-wide text-white/90 shadow-sm">
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
                   playMode ? 'bg-[#a7d8c2]' : 'bg-[#efd9a8]'
@@ -1014,7 +1044,7 @@ export function CornerRoomCanvas({
             <div
               role="status"
               aria-live="polite"
-              className="pointer-events-none absolute left-1/2 top-12 z-30 w-[min(300px,82%)] -translate-x-1/2 rounded-2xl border border-white/10 bg-[#121a22]/85 px-3.5 py-2.5 text-center text-[11px] leading-snug text-white/90 shadow-lg backdrop-blur-md"
+              className="pointer-events-none absolute left-1/2 top-12 z-30 w-[min(300px,82%)] -translate-x-1/2 rounded-2xl border border-white/10 bg-[#121a22]/90 px-3.5 py-2.5 text-center text-[11px] leading-snug text-white/90 shadow-lg"
             >
               {notice}
             </div>

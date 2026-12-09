@@ -366,7 +366,7 @@ export class PlayerController {
     this.distance = damp(this.distance, targetDistance, 5, dt);
 
     if (lying) {
-      this.focus.set(2.65, -1.66, 1.05);
+      this.focus.set(2.65, -1.8, 0.88);
     } else if (this.state === 'sitting-chair') {
       this.focus.set(
         PLAYER_ANCHORS.chairSeat.x,
@@ -629,7 +629,8 @@ export class PlayerController {
     if (this.planarVelocity.lengthSq() > 0.0004) active = true;
     if (!this.grounded) active = true;
     if (lying) active = true;
-    return active;
+    // Keep alive for continuous human idle breathing, blinking, saccades, and hair motion
+    return active || this.enabled;
   }
 
   private rootQuaternionFor(
