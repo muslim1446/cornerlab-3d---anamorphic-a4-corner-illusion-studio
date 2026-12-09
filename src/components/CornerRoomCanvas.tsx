@@ -706,7 +706,10 @@ export function CornerRoomCanvas({
       const sync = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
       if (!sync) {
-        frameTimer = window.setTimeout(cb, 80);
+        frameTimer = window.setTimeout(() => {
+          frameTimer = 0;
+          cb();
+        }, 80);
         return;
       }
       const poll = () => {
@@ -719,7 +722,10 @@ export function CornerRoomCanvas({
           frameTimer = window.setTimeout(poll, 5);
         } else {
           gl.deleteSync(sync);
-          frameTimer = window.setTimeout(cb, 80);
+          frameTimer = window.setTimeout(() => {
+            frameTimer = 0;
+            cb();
+          }, 80);
         }
       };
       frameTimer = window.setTimeout(poll, 5);
@@ -729,6 +735,7 @@ export function CornerRoomCanvas({
       frameHandle = 0;
       frameTimer = 0;
       if (disposed) return;
+      if (!runtime.room) return;
       const delta = clock.getDelta();
       const playing = playModeRef.current;
       const playerMoving = playing ? player.update(delta) : false;
