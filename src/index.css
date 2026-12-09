@@ -1,0 +1,188 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+    --studio-bg: #faf9f6;
+    --studio-rail: #f3f1ec;
+    --studio-surface: #ffffff;
+    --studio-line: #e4e1da;
+    --studio-ink: #191917;
+    --studio-muted: #63615c;
+    --studio-accent: #191917;
+    --studio-accent-tint: #e2dfd6;
+    --studio-on-tint: #191917;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--studio-bg);
+    color: var(--studio-ink);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Native tactile range slider with live active-track progress fill */
+input[type="range"].studio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].studio-slider:focus-visible {
+  outline: 2px solid #191917;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+input[type="range"].studio-slider::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    #191917 0%,
+    #191917 var(--slider-pct, 50%),
+    #dedbd2 var(--slider-pct, 50%),
+    #dedbd2 100%
+  );
+}
+
+input[type="range"].studio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5.5px;
+  border-radius: 9999px;
+  background: #191917;
+  border: 2px solid #faf9f6;
+  box-shadow: 0 1px 3px rgba(25, 25, 23, 0.28);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+input[type="range"].studio-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 5px rgba(25, 25, 23, 0.1), 0 1px 3px rgba(25, 25, 23, 0.28);
+}
+
+input[type="range"].studio-slider::-moz-range-track {
+  height: 5px;
+  border-radius: 9999px;
+  background: #dedbd2;
+}
+
+input[type="range"].studio-slider::-moz-range-progress {
+  height: 5px;
+  border-radius: 9999px;
+  background: #191917;
+}
+
+input[type="range"].studio-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #191917;
+  border: 2px solid #faf9f6;
+  box-shadow: 0 1px 3px rgba(25, 25, 23, 0.28);
+}
+
+/* Custom sleek scrollbars for studio inspector */
+.studio-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: #ccc8be;
+  border-radius: 9999px;
+}
+.studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: #a5a095;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Exact 1:1 A4 Print Stylesheet (supports mixed portrait & landscape surfaces) */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  @page a4-portrait {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  @page a4-landscape {
+    size: A4 landscape;
+    margin: 0;
+  }
+
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-pack {
+    display: block !important;
+  }
+
+  .print-a4-page {
+    page: a4-portrait;
+    width: 210mm;
+    height: 297mm;
+    page-break-after: always;
+    break-after: page;
+    position: relative;
+    overflow: hidden;
+    background: #ffffff;
+  }
+
+  .print-a4-page.portrait {
+    page: a4-portrait;
+    width: 210mm;
+    height: 297mm;
+  }
+
+  .print-a4-page.landscape {
+    page: a4-landscape;
+    width: 297mm;
+    height: 210mm;
+  }
+}
