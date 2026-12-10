@@ -704,7 +704,7 @@ export function CornerRoomCanvas({
         new THREE.Vector2(width, height),
         0.2,
         0.55,
-        0.86
+        0.94
       );
       outputPass = new OutputPass();
       composer = new EffectComposer(renderer);

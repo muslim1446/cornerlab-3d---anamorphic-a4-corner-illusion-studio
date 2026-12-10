@@ -34,8 +34,8 @@ export function applyHumanSkinSSS(material: THREE.MeshPhysicalMaterial): void {
       float wrapSSS = saturate( ( rawDotNL + 0.45 ) / 1.45 );
       float scatterBand = smoothstep( -0.38, 0.24, rawDotNL ) * ( 1.0 - smoothstep( 0.14, 0.85, rawDotNL ) );
       float rimScatter = pow( 1.0 - dotNV, 2.4 ) * saturate( -rawDotNL * 0.5 + 0.55 );
-      vec3 sssTint = vec3( 0.98, 0.43, 0.28 );
-      vec3 dermalScatter = directLight.color * material.diffuseColor * sssTint * ( 0.16 * wrapSSS + 0.24 * scatterBand + 0.12 * rimScatter );
+      vec3 sssTint = vec3( 0.96, 0.5, 0.36 );
+      vec3 dermalScatter = directLight.color * material.diffuseColor * sssTint * ( 0.09 * wrapSSS + 0.14 * scatterBand + 0.06 * rimScatter );
       reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F ) + dermalScatter * ( 1.0 - F );
       `
     );
@@ -587,25 +587,25 @@ export function buildRealisticHead(
     roughnessMap: textures.skinRoughness,
     roughness: 1.0,
     metalness: 0,
-    clearcoat: 0.08,
-    clearcoatRoughness: 0.56,
-    sheen: 0.24,
-    sheenRoughness: 0.72,
-    sheenColor: new THREE.Color('#f4b49e'),
-    envMapIntensity: 0.36,
+    clearcoat: 0.05,
+    clearcoatRoughness: 0.6,
+    sheen: 0.1,
+    sheenRoughness: 0.8,
+    sheenColor: new THREE.Color('#dcae97'),
+    envMapIntensity: 0.22,
   });
   applyHumanSkinSSS(skinMat);
 
   const skinEarMat = new THREE.MeshPhysicalMaterial({
-    color: '#ebb498',
+    color: '#e3b193',
     normalMap: textures.skinNormal,
-    normalScale: new THREE.Vector2(0.22, 0.22),
-    roughness: 0.5,
+    normalScale: new THREE.Vector2(0.24, 0.24),
+    roughness: 0.6,
     metalness: 0,
-    sheen: 0.44,
-    sheenColor: new THREE.Color('#f5a28a'),
-    sheenRoughness: 0.65,
-    envMapIntensity: 0.34,
+    sheen: 0.14,
+    sheenColor: new THREE.Color('#e2a58d'),
+    sheenRoughness: 0.76,
+    envMapIntensity: 0.22,
   });
   applyHumanSkinSSS(skinEarMat);
 
@@ -630,34 +630,33 @@ export function buildRealisticHead(
   // Multi-Layer Blue-Grey-Green Eyes + Front Cornea + Articulated Eyelids
   const eyeMat = new THREE.MeshPhysicalMaterial({
     map: textures.eyeMap,
-    roughness: 0.12,
+    roughness: 0.2,
     metalness: 0,
-    clearcoat: 0.75,
-    clearcoatRoughness: 0.04,
-    envMapIntensity: 0.85,
+    clearcoat: 0.45,
+    clearcoatRoughness: 0.06,
+    envMapIntensity: 0.45,
   });
   const corneaMat = new THREE.MeshPhysicalMaterial({
-    color: '#000000',
-    roughness: 0.01,
+    color: '#1a1a1c',
+    roughness: 0.04,
     metalness: 0,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.01,
+    clearcoatRoughness: 0.02,
     transparent: true,
-    opacity: 0.22,
-    blending: THREE.AdditiveBlending,
+    opacity: 0.1,
     depthWrite: false,
-    envMapIntensity: 1.6,
+    envMapIntensity: 0.9,
   });
   const lidMat = new THREE.MeshPhysicalMaterial({
-    color: '#e2ae93',
+    color: '#dfae93',
     normalMap: textures.skinNormal,
-    normalScale: new THREE.Vector2(0.18, 0.18),
-    roughness: 0.52,
+    normalScale: new THREE.Vector2(0.2, 0.2),
+    roughness: 0.58,
     metalness: 0,
-    sheen: 0.24,
-    sheenColor: new THREE.Color('#f2b39c'),
+    sheen: 0.12,
+    sheenColor: new THREE.Color('#dda993'),
     side: THREE.DoubleSide,
-    envMapIntensity: 0.32,
+    envMapIntensity: 0.22,
   });
   applyHumanSkinSSS(lidMat);
 
@@ -813,13 +812,13 @@ export function buildRealisticHead(
     roughnessMap: textures.hairRoughness,
     roughness: 0.92,
     metalness: 0,
-    anisotropy: 0.45,
+    anisotropy: 0.38,
     anisotropyRotation: Math.PI * 0.5,
-    sheen: 0.34,
-    sheenRoughness: 0.68,
-    sheenColor: new THREE.Color('#f4e2b8'),
+    sheen: 0.16,
+    sheenRoughness: 0.76,
+    sheenColor: new THREE.Color('#ddd0b6'),
     vertexColors: true,
-    envMapIntensity: 0.32,
+    envMapIntensity: 0.26,
   });
 
   const fringePivot = new THREE.Group();
@@ -836,15 +835,15 @@ export function buildRealisticHead(
 
   const rng = deterministicRand(20283);
   const rootPalette = [
-    new THREE.Color('#86693d'),
-    new THREE.Color('#967747'),
-    new THREE.Color('#7c5f36'),
+    new THREE.Color('#6f5a3b'),
+    new THREE.Color('#7c6743'),
+    new THREE.Color('#685338'),
   ];
   const tipPalette = [
-    new THREE.Color('#ceb072'),
-    new THREE.Color('#dac086'),
-    new THREE.Color('#c2a164'),
-    new THREE.Color('#e2cb95'),
+    new THREE.Color('#b3a080'),
+    new THREE.Color('#c0ae8c'),
+    new THREE.Color('#a89575'),
+    new THREE.Color('#cbb994'),
   ];
 
   const addStrand = (
@@ -879,7 +878,7 @@ export function buildRealisticHead(
     const p1 = headPoint(uDir, 0.89 - rng() * 0.03, 0.0022 + lift * 0.42);
     const p2 = headPoint(uDir, 0.77 - rng() * 0.04, lift + 0.0014);
     const p3 = headPoint((uDir + (rng() - 0.5) * 0.018 + 1) % 1, 0.65 - rng() * 0.05, lift * 0.45);
-    addStrand(crownPivot, [p0, p1, p2, p3], 0.007 + rng() * 0.0026, 0.0021 + rng() * 0.0008, 0.16, 10);
+    addStrand(crownPivot, [p0, p1, p2, p3], 0.0058 + rng() * 0.0022, 0.0018 + rng() * 0.0007, 0.16, 10);
   }
 
   // Layer A2: Mid-crown tousled layering radiating forward/sideways from soft whorl
@@ -893,7 +892,7 @@ export function buildRealisticHead(
     const p1 = headPoint(uStart + (uTarget - uStart) * 0.45, vStart * 0.72 + 0.21, lift + 0.0024);
     const p2 = headPoint(uTarget, 0.71 - rng() * 0.05, lift + 0.0016);
     const p3 = headPoint(uTarget + (rng() - 0.5) * 0.02, 0.59 - rng() * 0.05, lift * 0.42);
-    addStrand(crownPivot, [p0, p1, p2, p3], 0.006 + rng() * 0.0024, 0.0019 + rng() * 0.0008, 0.12, 10);
+    addStrand(crownPivot, [p0, p1, p2, p3], 0.005 + rng() * 0.002, 0.0016 + rng() * 0.0007, 0.12, 10);
   }
 
   // Layer B: Soft side-swept forehead fringe clearing both eyes and brows cleanly
@@ -910,7 +909,7 @@ export function buildRealisticHead(
     const p1 = headPoint((uStart + uEnd) * 0.5, 0.775, lift + 0.003);
     const p2 = headPoint(uEnd, (0.775 + endV) * 0.5, lift + 0.002);
     const p3 = headPoint(uEnd + sweep * 0.24, endV, lift * 0.52);
-    addStrand(fringePivot, [p0, p1, p2, p3], 0.0054 + rng() * 0.0022, 0.0018 + rng() * 0.0007, 0.1, 10);
+    addStrand(fringePivot, [p0, p1, p2, p3], 0.0046 + rng() * 0.0018, 0.0015 + rng() * 0.0006, 0.1, 10);
   }
 
   // Layer C: Side sweeps, temple tapers & fine sideburns framing ears
@@ -932,8 +931,8 @@ export function buildRealisticHead(
       const p1 = headPoint(u0 + side * 0.006, (v0 + vEnd) * 0.54, lift + 0.0026);
       const p2 = headPoint(u1, (v0 + vEnd) * 0.46, lift + 0.0014);
       const p3 = headPoint(u1 - side * 0.008, vEnd, lift * 0.34);
-      const w = isSideburn ? 0.003 + rng() * 0.0012 : 0.0052 + rng() * 0.0024;
-      const th = isSideburn ? 0.0012 + rng() * 0.0005 : 0.0022 + rng() * 0.0009;
+      const w = isSideburn ? 0.0026 + rng() * 0.001 : 0.0044 + rng() * 0.002;
+      const th = isSideburn ? 0.001 + rng() * 0.0004 : 0.0018 + rng() * 0.0008;
       addStrand(crownPivot, [p0, p1, p2, p3], w, th, 0.1, 9);
     }
   }
@@ -951,7 +950,7 @@ export function buildRealisticHead(
     const p1 = headPoint(u + (rng() - 0.5) * 0.018, vTop * 0.68 + vBot * 0.32, lift + 0.0032);
     const p2 = headPoint(u + (rng() - 0.5) * 0.022, vTop * 0.32 + vBot * 0.68, lift + 0.002);
     const p3 = headPoint(u + (rng() - 0.5) * 0.016, vBot, lift * 0.3);
-    addStrand(backHairPivot, [p0, p1, p2, p3], 0.0054 + rng() * 0.0026, 0.0025 + rng() * 0.001, 0.08, 9);
+    addStrand(backHairPivot, [p0, p1, p2, p3], 0.0046 + rng() * 0.0022, 0.002 + rng() * 0.0009, 0.08, 9);
   }
 
   // Layer E: Fine wispy flyaways along hairline & crown

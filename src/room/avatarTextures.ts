@@ -29,6 +29,7 @@ export interface AvatarTextureSet {
   skinAlbedo: THREE.CanvasTexture;
   skinNormal: THREE.CanvasTexture;
   skinRoughness: THREE.CanvasTexture;
+  bodySkinAlbedo: THREE.CanvasTexture;
   eyeMap: THREE.CanvasTexture;
   hairAlbedo: THREE.CanvasTexture;
   hairNormal: THREE.CanvasTexture;
@@ -501,9 +502,9 @@ function buildHairMaps(): {
       const t = strandTone[sx] * rootShade;
       const warm = strandWarmth[sx];
 
-      aImg.data[p4] = clampByte(240 * t + warm * 20);
-      aImg.data[p4 + 1] = clampByte(224 * t + warm * 12);
-      aImg.data[p4 + 2] = clampByte(192 * t - warm * 14);
+      aImg.data[p4] = clampByte(232 * t + warm * 18);
+      aImg.data[p4 + 1] = clampByte(220 * t + warm * 12);
+      aImg.data[p4 + 2] = clampByte(198 * t - warm * 12);
       aImg.data[p4 + 3] = 255;
 
       const rByte = clampByte(Math.max(0.54, Math.min(0.86, strandRough[sx])) * 255);
@@ -575,6 +576,45 @@ function buildBrowTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+/**
+ * Seamless 256x256 dermis albedo for arms, hands and neck. Keeps the body tone
+ * coupled to the face complexion instead of a flat plastic fill colour.
+ */
+function buildBodySkinMap(): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const image = ctx.createImageData(size, size);
+  const random = mulberry32(6151);
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4;
+      const u = x / size;
+      const v = y / size;
+      const macro = fbm2(u * 6 + 1.7, v * 6 + 4.2, 3) - 0.5;
+      const micro = fbm2(u * 42 + 3.3, v * 42 + 8.1, 2) - 0.5;
+      const pores = (random() - 0.5) * 0.32;
+      const tone = macro * 7 + micro * 3.5 + pores * 2.4;
+      image.data[i] = clampByte(236 + tone);
+      image.data[i + 1] = clampByte(191 + tone * 0.94);
+      image.data[i + 2] = clampByte(165 + tone * 0.88);
+      image.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(3, 3);
+  texture.needsUpdate = true;
+  return texture;
+}
+
 function makeWeaveTexture(kind: 'jersey' | 'denim' | 'leather'): THREE.CanvasTexture {
   const size = 256;
   const canvas = document.createElement('canvas');
@@ -625,6 +665,7 @@ function makeWeaveTexture(kind: 'jersey' | 'denim' | 'leather'): THREE.CanvasTex
 
 export function createAvatarTextures(): AvatarTextureSet {
   const skin = buildSkinMaps();
+  const bodySkinAlbedo = buildBodySkinMap();
   const eyeMap = buildEyeTexture();
   const hair = buildHairMaps();
   const browMap = buildBrowTexture();
@@ -636,6 +677,7 @@ export function createAvatarTextures(): AvatarTextureSet {
     skin.albedo,
     skin.normal,
     skin.roughness,
+    bodySkinAlbedo,
     eyeMap,
     hair.albedo,
     hair.normal,
@@ -650,6 +692,7 @@ export function createAvatarTextures(): AvatarTextureSet {
     skinAlbedo: skin.albedo,
     skinNormal: skin.normal,
     skinRoughness: skin.roughness,
+    bodySkinAlbedo,
     eyeMap,
     hairAlbedo: hair.albedo,
     hairNormal: hair.normal,

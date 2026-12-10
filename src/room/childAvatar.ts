@@ -16,13 +16,12 @@ import { roundedBoxGeometry } from './geometry';
 
 const HIP_Y = 0.752;
 
-const SKIN = '#ecbe9f';
 const SKIN_SHADOW = '#dda98b';
 const NAIL = '#f5dcd0';
-const TEE = '#384a5e';
-const TEE_DARK = '#2c3b4c';
-const JEANS = '#39465c';
-const JEANS_DARK = '#2e384b';
+const TEE = '#2f4055';
+const TEE_DARK = '#243342';
+const JEANS = '#33415a';
+const JEANS_DARK = '#28333f';
 const SOCK = '#f1eee6';
 const SHOE = '#efece4';
 const SOLE = '#c7c2b6';
@@ -395,17 +394,18 @@ export class ChildAvatar {
     this.textures = createAvatarTextures();
 
     const skin = new THREE.MeshPhysicalMaterial({
-      color: SKIN,
+      color: '#ffffff',
+      map: this.textures.bodySkinAlbedo,
       normalMap: this.textures.skinNormal,
-      normalScale: new THREE.Vector2(0.16, 0.16),
-      roughness: 0.54,
+      normalScale: new THREE.Vector2(0.24, 0.24),
+      roughness: 0.62,
       metalness: 0,
-      clearcoat: 0.08,
-      clearcoatRoughness: 0.62,
-      sheen: 0.24,
-      sheenColor: new THREE.Color('#f4b49e'),
-      sheenRoughness: 0.72,
-      envMapIntensity: 0.36,
+      clearcoat: 0.04,
+      clearcoatRoughness: 0.7,
+      sheen: 0.14,
+      sheenColor: new THREE.Color('#e0a48e'),
+      sheenRoughness: 0.8,
+      envMapIntensity: 0.2,
     });
     applyHumanSkinSSS(skin);
 
@@ -431,7 +431,7 @@ export class ChildAvatar {
       color: TEE,
       map: this.textures.jerseyMap,
       bumpMap: this.textures.jerseyMap,
-      bumpScale: 0.0035,
+      bumpScale: 0.005,
       roughness: 0.92,
       metalness: 0,
       sheen: 0.38,
@@ -449,7 +449,7 @@ export class ChildAvatar {
       color: JEANS,
       map: this.textures.denimMap,
       bumpMap: this.textures.denimMap,
-      bumpScale: 0.0028,
+      bumpScale: 0.0042,
       roughness: 0.94,
       metalness: 0,
       sheen: 0.28,
@@ -617,8 +617,8 @@ export class ChildAvatar {
       const chestFull = smoothstep(0.32, 0.82, v) * (1 - smoothstep(0.82, 0.95, v) * 0.16);
       const shoulderSlope = v > 0.81 ? Math.pow((v - 0.81) / 0.19, 1.05) : 0;
 
-      const baseRx = 0.135 * waistEase + chestFull * 0.013 - shoulderSlope * 0.1;
-      const baseRz = 0.083 * waistEase + chestFull * 0.007 - shoulderSlope * 0.043;
+      const baseRx = 0.142 * waistEase + chestFull * 0.017 - shoulderSlope * 0.088;
+      const baseRz = 0.086 * waistEase + chestFull * 0.009 - shoulderSlope * 0.04;
       const collarRib = v > 0.94 ? Math.sin(((v - 0.94) / 0.06) * Math.PI) * 0.003 : 0;
 
       rings.push({
@@ -631,7 +631,12 @@ export class ChildAvatar {
           const sinT = Math.sin(theta);
           const pec = cosT > 0 ? Math.pow(cosT, 1.7) * 0.0065 * chestFull * (1 - shoulderSlope) : 0;
           const scap = cosT < 0 ? Math.pow(-cosT, 1.6) * 0.0045 * chestFull * (1 - shoulderSlope) : 0;
-          const fold = Math.sin(theta * 5 + v * 6) * 0.0014 * Math.sin(v * Math.PI) * (1 - shoulderSlope);
+          const fold =
+            (Math.sin(theta * 5 + v * 6) * 0.0026 +
+              Math.sin(theta * 11 - v * 3.4) * 0.0012 +
+              Math.sin(theta * 2.3 + v * 2.1) * 0.0022) *
+            Math.sin(v * Math.PI) *
+            (1 - shoulderSlope);
           const dz = Math.abs(sinT) < 0.35 && v > 0.8 ? -0.002 * shoulderSlope : 0;
           return { drx: fold, drz: pec + scap + fold * 0.7, dz };
         },
@@ -669,21 +674,21 @@ export class ChildAvatar {
     tee: THREE.Material,
     skeleton: THREE.Skeleton
   ): void {
-    const shX = side * 0.119;
+    const shX = side * 0.134;
     const shY = HIP_Y + 0.014 + 0.156 + 0.165;
     // Ordered bottom-up (with closed inward cuff lining first) so outer sleeve normals face outward
     const spec: Array<[number, number, number, number]> = [
-      [-0.095, 0.0308, 0.03, 1.0],
-      [-0.115, 0.0308, 0.03, 1.0],
-      [-0.116, 0.0362, 0.0352, 1.0],
-      [-0.111, 0.0375, 0.0365, 1.0],
-      [-0.104, 0.0365, 0.0355, 1.0],
-      [-0.075, 0.0382, 0.0372, 1.0],
-      [-0.04, 0.0392, 0.0382, 1.0],
-      [-0.014, 0.0385, 0.0375, 0.85],
-      [0.002, 0.035, 0.0345, 0.58],
-      [0.014, 0.029, 0.029, 0.28],
-      [0.024, 0.02, 0.02, 0.08],
+      [-0.095, 0.0334, 0.0325, 1.0],
+      [-0.115, 0.0334, 0.0325, 1.0],
+      [-0.116, 0.0388, 0.0377, 1.0],
+      [-0.111, 0.0403, 0.0392, 1.0],
+      [-0.104, 0.0392, 0.0381, 1.0],
+      [-0.075, 0.041, 0.0399, 1.0],
+      [-0.04, 0.042, 0.0409, 1.0],
+      [-0.014, 0.0412, 0.0401, 0.85],
+      [0.002, 0.0376, 0.037, 0.58],
+      [0.014, 0.0311, 0.0311, 0.28],
+      [0.024, 0.0214, 0.0214, 0.08],
     ];
 
     const rings: SkinnedRing[] = spec.map(([yRel, rx, rz, wSh]) => ({
@@ -708,7 +713,7 @@ export class ChildAvatar {
     skin: THREE.Material,
     skeleton: THREE.Skeleton
   ): void {
-    const shX = side * 0.119;
+    const shX = side * 0.134;
     const shY = HIP_Y + 0.014 + 0.156 + 0.165;
     const elbowRel = -0.236;
     const wristRel = -0.404;
@@ -724,11 +729,11 @@ export class ChildAvatar {
       let r: number;
       if (yRel > elbowRel) {
         const u = (yRel - elbowRel) / (-0.045 - elbowRel);
-        r = lerp(0.0248, 0.0318, Math.pow(u, 0.72));
+        r = lerp(0.0258, 0.0342, Math.pow(u, 0.72));
       } else {
         const u = (elbowRel - yRel) / (elbowRel - wristRel);
-        const swell = Math.exp(-Math.pow((u - 0.28) / 0.24, 2)) * 0.0024;
-        r = lerp(0.025, 0.0185, u) + swell;
+        const swell = Math.exp(-Math.pow((u - 0.28) / 0.24, 2)) * 0.0028;
+        r = lerp(0.0264, 0.0196, u) + swell;
       }
 
       rings.push({
@@ -754,7 +759,7 @@ export class ChildAvatar {
     jeans: THREE.Material,
     skeleton: THREE.Skeleton
   ): void {
-    const hipX = side * 0.072;
+    const hipX = side * 0.078;
     const hipY = HIP_Y;
     const kneeRel = -0.335;
     const cuffRel = -0.635;
@@ -797,22 +802,36 @@ export class ChildAvatar {
       let rz: number;
       if (yRel > kneeRel) {
         const u = (yRel - kneeRel) / (0.02 - kneeRel);
-        const r = lerp(0.046, 0.06, Math.pow(u, 0.75));
+        const r = lerp(0.048, 0.066, Math.pow(u, 0.75));
         rx = r * 0.98;
         rz = r * 1.04;
       } else {
         const u = (kneeRel - yRel) / (kneeRel - cuffRel);
-        const calf = Math.exp(-Math.pow((u - 0.34) / 0.26, 2)) * 0.0032;
-        const r = lerp(0.046, 0.0395, u) + calf;
+        const calf = Math.exp(-Math.pow((u - 0.3) / 0.22, 2)) * 0.006;
+        const r = lerp(0.047, 0.0365, u) + calf;
         rx = r;
         rz = r * 1.03;
       }
+
+      // Soft denim bunching: knee hollow crease and stacked ankle break
+      const kneeFold =
+        Math.exp(-Math.pow((yRel - kneeRel - 0.012) / 0.028, 2)) * 0.0016;
+      const ankleFold =
+        smoothstep(cuffRel + 0.09, cuffRel + 0.01, yRel) *
+        (1 - smoothstep(cuffRel + 0.01, cuffRel - 0.01, yRel));
+      const ankleBreak = ankleFold * Math.sin((yRel - cuffRel) * 95) * 0.0018;
+      const seamAmount = 0.0009 * smoothstep(0.02, -0.2, yRel);
 
       rings.push({
         xCenter: hipX,
         yBody: hipY + yRel,
         rx,
         rz,
+        radialWarp: (theta) => {
+          const seam = Math.pow(Math.max(0, Math.cos(theta)), 6) * seamAmount;
+          const foldWarp = kneeFold + ankleBreak + seam;
+          return { drx: foldWarp, drz: foldWarp * 1.05 };
+        },
         weights: [
           [BONE_PELVIS, wPelvis],
           [hipBoneIdx, wHip],
@@ -833,7 +852,7 @@ export class ChildAvatar {
   ): ArmRig {
     const baseY = 0.165;
     const shoulder = new THREE.Bone();
-    shoulder.position.set(side * 0.119, baseY, 0);
+    shoulder.position.set(side * 0.134, baseY, 0);
     this.chest.add(shoulder);
 
     const elbow = new THREE.Bone();
@@ -842,6 +861,7 @@ export class ChildAvatar {
 
     const wrist = new THREE.Group();
     wrist.position.set(0, -0.168, 0);
+    wrist.scale.setScalar(1.14);
     elbow.add(wrist);
 
     const wristCap = sphere(0.0182, skinShadow, 10, 8);
@@ -914,7 +934,7 @@ export class ChildAvatar {
     lace: THREE.Material
   ): LegRig {
     const hip = new THREE.Bone();
-    hip.position.set(side * 0.072, 0, 0);
+    hip.position.set(side * 0.078, 0, 0);
     this.pelvis.add(hip);
 
     const knee = new THREE.Bone();
@@ -929,8 +949,8 @@ export class ChildAvatar {
     foot.position.y = -0.345;
     knee.add(foot);
 
-    const upperShoe = box(0.102, 0.068, 0.195, 0.032, shoe);
-    upperShoe.position.set(0, -0.018, 0.042);
+    const upperShoe = box(0.102, 0.068, 0.222, 0.032, shoe);
+    upperShoe.position.set(0, -0.018, 0.05);
     foot.add(upperShoe);
 
     const tongue = box(0.064, 0.042, 0.042, 0.014, shoe);
@@ -943,12 +963,12 @@ export class ChildAvatar {
     foot.add(heelCounter);
 
     const toe = sphere(0.05, shoe, 16, 12);
-    toe.scale.set(1.0, 0.58, 1.15);
-    toe.position.set(0, -0.032, 0.112);
+    toe.scale.set(1.0, 0.58, 1.25);
+    toe.position.set(0, -0.032, 0.13);
     foot.add(toe);
 
-    const soleMesh = box(0.11, 0.028, 0.222, 0.012, sole);
-    soleMesh.position.set(0, -0.058, 0.045);
+    const soleMesh = box(0.11, 0.028, 0.25, 0.012, sole);
+    soleMesh.position.set(0, -0.058, 0.052);
     foot.add(soleMesh);
 
     for (let i = 0; i < 3; i++) {
@@ -1133,8 +1153,8 @@ export class ChildAvatar {
     const leftKneeWalk = (0.08 + kneeLiftL * 0.85) * walk;
     const rightKneeWalk = (0.08 + kneeLiftR * 0.85) * walk;
 
-    const idleKneeL = 0.025 + Math.max(0, -weightShift) * 0.08 + squatKneeExtra;
-    const idleKneeR = 0.025 + Math.max(0, weightShift) * 0.08 + squatKneeExtra;
+    const idleKneeL = 0.045 + Math.max(0, -weightShift) * 0.08 + squatKneeExtra;
+    const idleKneeR = 0.045 + Math.max(0, weightShift) * 0.08 + squatKneeExtra;
     const idleHipL = -idleKneeL * 0.5;
     const idleHipR = -idleKneeR * 0.5;
 
@@ -1163,8 +1183,8 @@ export class ChildAvatar {
 
     this.leftLeg.hip.rotation.x = hipL;
     this.rightLeg.hip.rotation.x = hipR;
-    this.leftLeg.hip.rotation.z = -(0.018 + this.lie * 0.045) - idlePelvisRoll * 0.8;
-    this.rightLeg.hip.rotation.z = (0.018 + this.lie * 0.045) - idlePelvisRoll * 0.8;
+    this.leftLeg.hip.rotation.z = -(0.03 + this.lie * 0.045) - idlePelvisRoll * 0.8;
+    this.rightLeg.hip.rotation.z = (0.03 + this.lie * 0.045) - idlePelvisRoll * 0.8;
     this.leftLeg.knee.rotation.x = kneeL;
     this.rightLeg.knee.rotation.x = kneeR;
 
@@ -1178,6 +1198,8 @@ export class ChildAvatar {
       0.18,
       this.lie
     );
+    this.leftLeg.foot.rotation.y = -0.1 * (1 - this.lie);
+    this.rightLeg.foot.rotation.y = 0.1 * (1 - this.lie);
 
     const armSwing = swing * 0.44 * walk;
     const elbowSwingL = Math.max(0, -swing) * 0.34 * walk;
@@ -1189,22 +1211,22 @@ export class ChildAvatar {
     this.rightArm.shoulder.position.y = this.rightArm.baseY + breathWave * 0.0022;
 
     const shoulderL = lerp(
-      lerp(-armSwing + jumpArm + idleArmBreath, -0.34, this.seat),
+      lerp(-armSwing + jumpArm + idleArmBreath - 0.05 * idleAmount, -0.34, this.seat),
       0.04,
       this.lie
     );
     const shoulderR = lerp(
-      lerp(armSwing + jumpArm + idleArmBreath, -0.34, this.seat),
+      lerp(armSwing + jumpArm + idleArmBreath - 0.05 * idleAmount, -0.34, this.seat),
       0.04,
       this.lie
     );
     const elbowL = lerp(
-      lerp(-0.14 - elbowSwingL - this.airborne * 0.65, -0.58, this.seat),
+      lerp(-0.24 - elbowSwingL - this.airborne * 0.65, -0.58, this.seat),
       -0.08,
       this.lie
     );
     const elbowR = lerp(
-      lerp(-0.14 - elbowSwingR - this.airborne * 0.65, -0.58, this.seat),
+      lerp(-0.24 - elbowSwingR - this.airborne * 0.65, -0.58, this.seat),
       -0.08,
       this.lie
     );
@@ -1213,9 +1235,9 @@ export class ChildAvatar {
     this.rightArm.shoulder.rotation.x = shoulderR;
     // Left arm (-X) rotates negative Z outward; right arm (+X) rotates positive Z outward
     this.leftArm.shoulder.rotation.z =
-      -(0.105 + this.lie * 0.36 + this.airborne * 0.28 + breathWave * 0.008);
+      -(0.125 + this.lie * 0.36 + this.airborne * 0.28 + breathWave * 0.008);
     this.rightArm.shoulder.rotation.z =
-      0.105 + this.lie * 0.36 + this.airborne * 0.28 + breathWave * 0.008;
+      0.125 + this.lie * 0.36 + this.airborne * 0.28 + breathWave * 0.008;
 
     this.leftArm.elbow.rotation.x = elbowL;
     this.rightArm.elbow.rotation.x = elbowR;
