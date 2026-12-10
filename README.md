@@ -33,10 +33,16 @@ skeleton (walk, idle, jump, seated and lying poses). The child can:
 - lie on the bed and **lose consciousness** — the view fades to black, a
   “Lights out…” overlay appears, and **Wake up** restores the pre-sleep spot.
 
-The character model is deliberately procedural (soft PBR materials and
-hand-built geometry) rather than a downloaded rigged scan, so it reads as a
-stylized game character inside the scanned room. No Roblox/Minecraft/low-poly
-block look is used.
+The character is a rigged glTF boy model (`public/assets/avatar/child.glb`,
+CC0 from Grab3D). It has a 24-bone humanoid skeleton and in-place walk and run
+clips. The player controller still owns the root transform and the sit, lie and
+sleep blends, and the avatar class poses the bones for each state.
+
+The bed, wardrobe, office chair and window sheers are real CC0 GLB models
+(`public/assets/furniture/`), fitted to the measured footprints. Scanned Poly
+Haven props dress the nightstand and the bookcase. The desk, wall cabinets,
+nightstand and bookcase stay code-built, because they are fitted to the walls
+and to the play anchors. See [ATTRIBUTION.md](./ATTRIBUTION.md).
 
 ## Controls
 
@@ -100,7 +106,9 @@ src/
     roomSpec.ts         measured room, collision volumes, play anchors
     roomCamera.ts       exact inspector poses + shared camera sweep
     playerController.ts third-person movement, sit/sleep state machine
-    childAvatar.ts      articulated child, cloth/denim/leather maps
+    childAvatar.ts      loads the rigged boy GLB, drives walk/sit/lie poses
+    realFurniture.ts    loads the real GLB furniture and hides the old pieces
+    realProps.ts        loads the scanned props (clock, encyclopedia set)
   components/
     CornerRoomCanvas.tsx Three.js runtime, joysticks, actions, fade overlay
     ControlPanel.tsx      illusion configuration
@@ -113,9 +121,9 @@ public/textures/      Poly Haven CC0 scans + HDRIs
 
 ## Assets and licence
 
-All scanned materials and HDRIs are **Poly Haven CC0**. See
-[ATTRIBUTION.md](./ATTRIBUTION.md) for the full source list. Software licences
-are listed there too.
+All scanned materials and HDRIs are **Poly Haven CC0**. The boy avatar is
+**Grab3D CC0**. See [ATTRIBUTION.md](./ATTRIBUTION.md) for the full source list.
+Software licences are listed there too.
 
 If the room is viewed through software WebGL, shadows and post-processing are
 disabled automatically; use a hardware-accelerated browser for the intended

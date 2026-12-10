@@ -30,6 +30,8 @@ import type {
 } from '../engine/types';
 import { loadRoomAssets, type RoomAssets } from '../room/textureLibrary';
 import { buildRoom, type RoomHandle } from '../room/RoomBuilder';
+import { loadRealProps } from '../room/realProps';
+import { loadRealFurniture } from '../room/realFurniture';
 import {
   getCameraPose,
   InteriorOrbitController,
@@ -828,6 +830,12 @@ export function CornerRoomCanvas({
         runtime.room = room;
         runtime.assets = assets;
         scene.add(room.group);
+        void loadRealFurniture(room.group, { shadows: !isSoftwareGl }).catch(
+          () => undefined
+        );
+        void loadRealProps(room.group, { shadows: !isSoftwareGl }).catch(
+          () => undefined
+        );
 
         scene.environment = assets.textures.environment;
         scene.background = assets.textures.background;

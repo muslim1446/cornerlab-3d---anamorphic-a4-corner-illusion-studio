@@ -91,16 +91,32 @@ class RoomAssembler {
     this.buildCeiling();
     this.buildCrownAndBaseboards();
     this.buildWindow();
+    this.section('curtains', () => this.buildCurtains());
     this.buildDoor();
     this.buildRadiatorAndOutlet();
-    this.buildBed();
-    this.buildNightstand();
+    this.section('bed', () => this.buildBed());
+    this.section('nightstand', () => this.buildNightstand());
     this.buildDesk();
     this.buildBookshelf();
-    this.buildWardrobe();
-    this.buildOfficeChair();
+    this.section('wardrobe', () => this.buildWardrobe());
+    this.section('office-chair', () => this.buildOfficeChair());
     this.buildLighting();
     this.group.add(this.trayGroup, this.downlightGroup);
+  }
+
+  /**
+   * Builds one piece of furniture into its own named group. A scanned GLB can
+   * then replace the whole piece in one step, without touching the shell.
+   */
+  private section(name: string, build: () => void): void {
+    const group = new THREE.Group();
+    group.name = name;
+    const before = new Set(this.group.children);
+    build();
+    for (const child of [...this.group.children]) {
+      if (!before.has(child)) group.add(child);
+    }
+    this.group.add(group);
   }
 
   private createLocalMaterials(): void {
@@ -529,6 +545,9 @@ class RoomAssembler {
     glass.rotation.y = Math.PI;
     this.addMesh(glass, false, false);
 
+  }
+
+  private buildCurtains(): void {
     // Curtain rod and two gathered linen sheers.
     const rod = new THREE.Mesh(
       new THREE.CylinderGeometry(0.014, 0.014, 2.5, 20),
@@ -1072,8 +1091,8 @@ class RoomAssembler {
     }
 
     // A quiet ceramic object on the top of the open bookcase.
-    this.cylinder(0.052, 0.068, 0.14, this.material.ceramic, backX + 0.14, top + 0.07, 3.15, 24);
-    this.cylinder(0.025, 0.03, 0.03, this.material.ceramic, backX + 0.14, top + 0.155, 3.15, 20);
+    this.cylinder(0.052, 0.068, 0.14, this.material.ceramic, backX + 0.14, top + 0.07, 3.33, 24);
+    this.cylinder(0.025, 0.03, 0.03, this.material.ceramic, backX + 0.14, top + 0.155, 3.33, 20);
   }
 
   private buildWardrobe(): void {
